@@ -1,5 +1,6 @@
-import { library, keyboard, catalog } from "./binds";
 import "./style.css";
+import { chrome, status, clearPanel, mountPanel } from "./shell";
+import { library, keyboard, catalog } from "./binds";
 import { paint, copyArt } from "./sketch";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -25,22 +26,16 @@ import {
   type Stats,
 } from "./ui";
 import { landscape } from "./landscape";
-import { extra, extraAction, updateTools, statsHtml } from "./tools";
-const nav = [
-  ["Графика", "Monitor"],
-  ["Твики", "SlidersHorizontal"],
-  ["Бинды", "Keyboard"],
-  ["Прицел", "Crosshair"],
-  ["Профили", "Layers"],
-  ["Мой ПК", "Cpu"],
-  ["Бенчмарк", "Activity"],
-  ["Камеры CCTV", "Cctv"],
-  ["Сервер", "Server"],
-  ["Инструменты", "Wrench"],
-  ["Игроки", "ChartNoAxesCombined"],
-  ["Эскиз тату", "Pencil"],
-];
+import {
+  extra,
+  extraAction,
+  updateTools,
+  statsHtml,
+  reportGraphics,
+} from "./tools";
 const articles = el("article");
+let moving = false,
+  backdrop = 1;
 let data: Data,
   page = 0,
   tab = 0,
@@ -62,40 +57,35 @@ const groupsFor = () =>
       number,
     ]),
   );
-function menu() {
-  el("aside").innerHTML =
-    `<div class="brand"><svg viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M16 1 30 9v14l-14 8L2 23V9zm0 6L7 12v8l9 5 9-5v-8zM13 13h6v6h-6z"/></svg>OptimiRUSTer</div>
- <nav aria-label="Разделы">${nav.map(([title, icon], j) => `${j === 0 ? "<h5>Настройки Rust</h5>" : j === 5 ? "<h5>Система</h5>" : j === 7 ? "<h5>Помощники</h5>" : ""}${b("go:" + j, title, icon, page === j ? "active" : "", page === j ? 'aria-current="page"' : "")}`).join("")}</nav>
- <div class="bottom"><div title="${esc(data.dir)}" class="game"><span class="dot"></span>Rust <small>${esc(data.build)}</small></div>${b("launch", "Запустить Rust", "Play", "launch")}</div>`;
-}
-function header() {
-  el("header").innerHTML = `<h1>${nav[page][0]}</h1><div class="actions">
- ${[0, 1, 2, 7].includes(page) ? `<label class="search">${i("Search")}<input type="search" placeholder="Поиск" aria-label="Поиск" value="${esc(search)}"></label>` : ""}
- ${b("refresh", "", "RefreshCw", "square", 'title="Перечитать файлы" aria-label="Обновить"')}
- ${page <= 4 ? b("save", "Сохранить профиль", "Save") : ""}</div>`;
-}
 function footer() {
-  const n = count(),
-    block = data.stats.blocked;
-  el("footer").innerHTML =
-    `<div class="status ${block ? "warn" : ""}">${i(block ? "Info" : "ShieldCheck")}${block ? "Запись недоступна · " + esc(block) : n ? "Изменений в очереди · " + n : "Настройки совпадают с файлами"}</div><div class="actions">${b("reset", "Сбросить", "RotateCcw", "plain", n ? "" : "disabled")}${b("review", "Проверить и применить", "Check", "primary", n ? "" : "disabled")}</div>`;
+  status(count(), data.stats.blocked);
   icons();
 }
 function render() {
-  menu();
-  header();
+  chrome(page, data, search);
   body();
   footer();
 }
 function body() {
+  clearPanel();
   articles.innerHTML =
-    page === 0 || page === 1 || page === 3
-      ? settings()
-      : page === 2
-        ? bindPage()
-        : page === 4
-          ? profiles()
-          : extra(page, search, data);
+    page >= 12
+      ? '<div id="workshop"></div>'
+      : page === 0 || page === 1 || page === 3
+        ? settings()
+        : page === 2
+          ? bindPage()
+          : page === 4
+            ? profiles()
+            : extra(page, search, data);
+  if (page === 9) {
+    articles.insertAdjacentHTML("afterbegin", '<div id="workshop"></div>');
+    articles
+      .querySelectorAll<HTMLDetailsElement>(".calc")
+      .forEach((d) => (d.hidden = true));
+    el("#dimensions").hidden = true;
+  }
+  mountPanel(page, data);
   articles
     .querySelectorAll<HTMLCanvasElement>("canvas[data-theme]")
     .forEach((c) => landscape(c, Number(c.dataset.theme)));
@@ -133,7 +123,7 @@ function settings() {
       : "";
   const content = html || empty("Нет подходящих параметров в client.cfg");
   if (page === 3)
-    return `<div class="split"><div>${content}</div><div class="sticky"><div class="sight"><canvas data-theme="1"></canvas><div id="target">${crosshair(values())}</div></div><p>Схема линий и точки. Вид в игре зависит от стиля, движения и оружия.</p><div class="wrap">${["Точка", "Тонкий", "Контраст"].map((v, j) => b("aim:" + j, v)).join("")}</div></div></div>`;
+    return `<div class="split"><div>${content}</div><div class="sticky"><div class="sight"><canvas data-theme="${backdrop}"></canvas><div id="target">${crosshair(values(), moving)}</div></div><label>Фон прицела<select id="backdrop">${["Закат", "Дозор", "Перевал", "Полигон", "Тундра", "Ночь", "Пустыня", "Туман"].map((n, j) => `<option value="${j}" ${j === backdrop ? "selected" : ""}>${n}</option>`).join("")}</select></label><label class="choice"><input id="movement" type="checkbox" ${moving ? "checked" : ""}>Показать зазор при движении</label><p>Условная схема. Реальный зазор зависит от оружия.</p><div class="wrap">${["Точка", "Тонкий", "Контраст", "Т-образный", "Бирюза", "Рубин"].map((v, j) => b("aim:" + j, v)).join("")}</div></div></div>`;
   return lead + tabs + content;
 }
 function row(k: string) {
@@ -182,14 +172,36 @@ function bindPage() {
   }</div>`;
 }
 
+let dragged = -1;
+document.addEventListener("dragstart", (e) => {
+  const item = (e.target as HTMLElement).closest<HTMLElement>("[data-move]");
+  dragged = item ? Number(item.dataset.move) : -1;
+  if (item) e.dataTransfer?.setData("text/plain", String(dragged));
+});
+document.addEventListener("dragover", (e) => {
+  if (dragged >= 0 && (e.target as HTMLElement).closest(".stage"))
+    e.preventDefault();
+});
+document.addEventListener("dragend", () => {
+  dragged = -1;
+});
+document.addEventListener("drop", (e) => {
+  const item = (e.target as HTMLElement).closest<HTMLElement>("[data-move]");
+  if (!item || dragged < 0 || dragged >= stages.length) return;
+  e.preventDefault();
+  activeStage = Number(item.dataset.move);
+  stages.splice(activeStage, 0, ...stages.splice(dragged, 1));
+  dragged = -1;
+  drawStages();
+});
 let stages: { value: string; enabled: boolean }[] = [];
 let activeStage = 0;
 function drawStages() {
   const html = stages
     .map(
-      (s, j) => `<div class="stage">
+      (s, j) => `<div class="stage" data-move="${j}" draggable="true">
  <input aria-label="Включить этап ${j + 1}" type="checkbox" data-enable="${j}" ${s.enabled ? "checked" : ""} ${stages.length === 1 ? "disabled" : ""}>
- <input type="text" data-stage="${j}" value="${esc(s.value)}" placeholder="Команды этапа ${j + 1}">
+ <input type="text" aria-label="Команды этапа ${j + 1}" data-stage="${j}" value="${esc(s.value)}" placeholder="Команды этапа ${j + 1}">
  ${b("up:" + j, "", "MoveUp", "plain", j ? 'title="Выше"' : "disabled")}
  ${b("down:" + j, "", "MoveDown", "plain", j < stages.length - 1 ? 'title="Ниже"' : "disabled")}
  ${b("drop:" + j, "", "Trash2", "plain", stages.length > 1 ? 'title="Удалить"' : "disabled")}</div>`,
@@ -243,13 +255,50 @@ function bindDialog(key = "") {
     raw ? "Изменить бинд" : "Новый бинд",
     `<label>Клавиша или сочетание<input id="key" placeholder="f7 или [leftshift+k]" value="${esc(key)}" ${key ? "readonly" : ""}></label>
  <div class="line"><strong>Этапы по нажатию</strong>${b("stage", "Добавить этап", "Plus")}</div><div id="stages"></div>
- <p>Выберите строку и добавьте команды. При повторном нажатии игра перейдёт к следующему включённому этапу.</p>${catalog()}<pre id="out"></pre><p id="issue"></p>`,
+ <p>Выберите строку и добавьте команды. Меняйте порядок перетаскиванием или стрелками. При повторном нажатии игра перейдёт к следующему включённому этапу.</p>${catalog()}<pre id="out"></pre><p id="issue"></p>`,
     b("bindok", "В очередь", "Plus", "primary"),
   );
   drawStages();
 }
+let selection: [string, string, boolean][] = [];
+function pickSettings(view: View) {
+  const rows: string[] = [];
+  selection = [];
+  for (const bind of [false, true]) {
+    const source = bind ? view.binds : view.cfg,
+      current = bind ? bindings() : values();
+    for (const key of Object.keys(source)) {
+      if (
+        source[key] === current[key] ||
+        (!bind && (!Object.hasOwn(fields, key) || !Object.hasOwn(current, key)))
+      )
+        continue;
+      const n = selection.push([key, source[key], bind]) - 1;
+      rows.push(
+        `<label class="choice"><input type="checkbox" data-choice="${n}"><span>${esc(bind ? "bind " + key : fields[key][0])}<small>${esc(current[key] ?? "—")} → ${esc(source[key])}</small></span></label>`,
+      );
+    }
+  }
+  modal(
+    "Перенос из профиля",
+    rows.join("") || empty("Нет отличающихся параметров для переноса"),
+    b(
+      "picked",
+      "Добавить в очередь",
+      "Plus",
+      "primary",
+      rows.length ? "" : "disabled",
+    ),
+  );
+}
+type Favorites = { current: string | null; backups: string[] };
+let favorites: Favorites | undefined;
+function favoriteView() {
+  if (!favorites) return b("favlist", "Избранные серверы", "Server");
+  return `<div class="block"><h3>Избранные серверы</h3><p>Копии favorites.cfg хранятся отдельно от профилей на этом ПК.</p><div class="wrap">${b("favlist", "Обновить", "RefreshCw")}${b("favbackup", "Создать копию", "Save", "", favorites.current ? "" : "disabled")}</div>${favorites.backups.map((id) => `<div class="row"><span>${date(+id.slice(0, 13))} · ${esc(id.slice(14, 22))}</span>${id.slice(14) === favorites?.current ? "Совпадает с игрой" : b("favask:" + id, "Вернуть", "RotateCcw")}</div>`).join("")}</div>`;
+}
 function profiles() {
-  return `<p>Профили включают client.cfg и keys.cfg. Перед записью создаётся полная копия обоих файлов.</p><div class="panel">${data.profiles.map((p) => `<div class="row"><div>${esc(p.name)}<small>${date(+p.id)} · ${p.revision === data.view.revision ? "Совпадает с игрой" : esc(p.id)}</small></div>${`<div class="wrap">${b("compare:" + p.id, "Оба файла", "ArrowRight")}${b("cfgonly:" + p.id, "Настройки")}${b("bindonly:" + p.id, "Бинды")}</div>`}</div>`).join("") || empty("Сохраните первый профиль с текущими настройками и биндами.")}</div><p class="path">${esc(data.base)}</p>`;
+  return `${favoriteView()}<p>Профили включают client.cfg и keys.cfg. Перед записью создаётся полная копия обоих файлов.</p><div class="panel">${data.profiles.map((p) => `<div class="row"><div>${esc(p.name)}<small>${date(+p.id)} · ${p.revision === data.view.revision ? "Совпадает с игрой" : esc(p.id)}</small></div>${`<div class="wrap">${b("compare:" + p.id, "Оба файла", "ArrowRight")}${b("cfgonly:" + p.id, "Настройки")}${b("bindonly:" + p.id, "Бинды")}${b("pick:" + p.id, "Выбрать")} ${b("archive:" + p.id, "В архив", "FolderOpen", "plain")}</div>`}</div>`).join("") || empty("Сохраните первый профиль с текущими настройками и биндами.")}</div><h3>Архив · ${data.archive.length}</h3>${data.archive.map((p) => `<div class="row"><strong>${esc(p.name)}</strong>${b("unarchive:" + p.id, "Вернуть", "RotateCcw")}</div>`).join("")}<p class="path">${esc(data.base)}</p>`;
 }
 function review(view?: View) {
   const diff = (a: Values, c: Values, bind = false) =>
@@ -302,6 +351,84 @@ async function action(act: string) {
       body();
       el<HTMLButtonElement>(".tabs .selected").focus();
       break;
+    case "comfort":
+      bulk({ "client.headbob": "False", "client.clampscreenshake": "True" });
+      toast("Параметры камеры добавлены в очередь");
+      break;
+    case "vegetation":
+      bulk({
+        "grass.quality": "0",
+        "grass.distance": "0",
+        "grass.displacement": "False",
+      });
+      toast("Настройки травы добавлены в очередь");
+      break;
+    case "pick":
+      pickSettings(await invoke<View>("preview", { id: k }));
+      break;
+    case "picked": {
+      const chosen = dialog.querySelectorAll<HTMLInputElement>(
+        "[data-choice]:checked",
+      );
+      if (!chosen.length) {
+        toast("Отметьте хотя бы один параметр");
+        break;
+      }
+      for (const row of chosen) queue(...selection[Number(row.dataset.choice)]);
+      dialog.close();
+      footer();
+      toast("Добавлено в очередь · " + chosen.length);
+      break;
+    }
+    case "favask":
+      modal(
+        "Вернуть избранные серверы?",
+        "<p>Только favorites.cfg. Если файл существует, перед заменой сохраним его отдельную копию.</p>",
+        b("favrestore:" + k, "Вернуть", "RotateCcw", "primary"),
+      );
+      break;
+    case "favlist":
+    case "favbackup":
+    case "favrestore":
+      favorites = await invoke<Favorites>("favorites", {
+        op: a.slice(3),
+        expected: favorites?.current ?? null,
+        id: k || null,
+      });
+      if (dialog.open) dialog.close();
+      body();
+      if (a !== "favlist")
+        toast(
+          a === "favbackup" ? "Избранное сохранено" : "Список восстановлен",
+        );
+      break;
+    case "archive":
+    case "unarchive": {
+      const undo = a === "unarchive";
+      const src = undo ? data.archive : data.profiles;
+      const moved = src.find((p) => p.id === k);
+      if (!moved) break;
+      data.profiles = await invoke("archive_profile", { id: k, undo });
+      data.archive = undo
+        ? data.archive.filter((p) => p.id !== k)
+        : [moved, ...data.archive];
+      body();
+      toast(
+        undo
+          ? "Профиль восстановлен"
+          : "Профиль в архиве. Его можно вернуть внизу списка.",
+      );
+      break;
+    }
+    case "report":
+      bulk(reportGraphics(Number(k), data.build));
+      toast("Графика из отчёта добавлена в очередь");
+      break;
+    case "run":
+      if (count())
+        throw Error("Сначала примените или сбросьте изменения в очереди");
+      await extraAction(a, k, body, data);
+      break;
     case "preset":
       bulk(preset(+k));
       toast("Пресет добавлен в очередь. Проверьте изменения перед записью.");
@@ -309,13 +436,20 @@ async function action(act: string) {
     case "aim": {
       const vals: Values = {
         "client.crosshair": "True",
-        "crosshair.style": k === "0" ? "1" : "0",
-        "crosshair.dot_size": ["4", "0", "3"][+k],
-        "crosshair.line_length": ["0", "7", "9"][+k],
-        "crosshair.line_thickness": ["1", "1", "2"][+k],
-        "crosshair.line_gap": ["0", "4", "5"][+k],
+        "crosshair.style": k === "0" ? "1" : k === "3" ? "2" : "0",
+        "crosshair.dot_size": ["4", "0", "3", "0", "2", "4"][+k],
+        "crosshair.line_length": ["0", "7", "9", "8", "4", "5"][+k],
+        "crosshair.line_thickness": ["1", "1", "2", "2", "1", "2"][+k],
+        "crosshair.line_gap": ["0", "4", "5", "3", "2", "6"][+k],
         "crosshair.outline": k === "2" ? "True" : "False",
-        "crosshair.fill_color": ["#74FF65", "#FFFFFF", "#FFDD34"][+k],
+        "crosshair.fill_color": [
+          "#74FF65",
+          "#FFFFFF",
+          "#FFDD34",
+          "#F9F9FA",
+          "#35FFEE",
+          "#FF3948",
+        ][+k],
         "crosshair.fill_opacity": "1",
       };
       bulk(vals);
@@ -343,6 +477,20 @@ async function action(act: string) {
         );
       else await refresh();
       break;
+    case "openrecovery":
+      modal(
+        "Восстановить недостающие файлы?",
+        "<p>Создадим отсутствующие client.cfg и keys.cfg из выбранной копии. Существующие файлы останутся на месте.</p>",
+        b("recover:" + k, "Создать файлы", "Check", "primary"),
+      );
+      break;
+    case "recover": {
+      const files = await invoke<string[]>("recover", { id: k });
+      dialog.close();
+      toast("Созданы " + files.join(", "));
+      await refresh();
+      break;
+    }
     case "reload":
       await refresh();
       dialog.close();
@@ -367,7 +515,7 @@ async function action(act: string) {
     case "save":
       modal(
         "Сохранить профиль",
-        `<p>Включает правки в очереди. Игровые файлы останутся без изменений.</p><input id="name" maxlength="64" placeholder="Название профиля" autofocus>`,
+        `<p>Включает правки в очереди. Игровые файлы останутся без изменений.</p><input aria-label="Название профиля" id="name" maxlength="64" placeholder="Название профиля" autofocus>`,
         b("store", "Сохранить", "Save", "primary"),
       );
       break;
@@ -484,7 +632,7 @@ async function action(act: string) {
       await copy(k);
       break;
     default:
-      await extraAction(a, k, body);
+      await extraAction(a, k, body, data);
   }
 }
 document.addEventListener("click", async (ev) => {
@@ -504,6 +652,16 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("input", (ev) => {
   const t = ev.target as HTMLInputElement;
+  if (t.id === "backdrop") {
+    backdrop = +t.value;
+    landscape(el<HTMLCanvasElement>(".sight canvas"), backdrop);
+    return;
+  }
+  if (t.id === "movement") {
+    moving = t.checked;
+    el("#target").innerHTML = crosshair(values(), moving);
+    return;
+  }
   if (t.dataset.stage !== undefined) {
     stages[Number(t.dataset.stage)].value = t.value;
     refreshCommand();
@@ -516,7 +674,7 @@ document.addEventListener("input", (ev) => {
     refreshCommand();
     return;
   }
-  if (t.type === "search") {
+  if (t.type === "search" && t.closest("header")) {
     search = t.value.trim();
     articles.scrollTop = 0;
     body();
@@ -557,7 +715,7 @@ document.addEventListener("input", (ev) => {
         "%",
     );
   }
-  if (page === 3) el("#target").innerHTML = crosshair(values());
+  if (page === 3) el("#target").innerHTML = crosshair(values(), moving);
   footer();
 });
 document.addEventListener("change", (ev) => {
@@ -580,6 +738,16 @@ setInterval(async () => {
     /* Next poll retries. */
   }
 }, 4000);
-refresh().catch((e) => {
+refresh().catch(async (e) => {
   articles.innerHTML = `<h2>Конфиги недоступны</h2><p>${esc(e)}</p>${b("refresh", "Повторить")}`;
+  try {
+    const options = await invoke<Data["profiles"]>("recovery_options");
+    if (options.length && !data)
+      articles.insertAdjacentHTML(
+        "beforeend",
+        `<h3>Восстановить отсутствующие файлы</h3>${options.map((p) => `<div class="row"><span>${esc(p.name)} · ${date(+p.id)}</span>${b("openrecovery:" + p.id, "Выбрать")}</div>`).join("")}`,
+      );
+  } catch (e) {
+    toast(e);
+  }
 });

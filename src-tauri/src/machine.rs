@@ -101,6 +101,7 @@ pub fn blocked() -> Option<String> {
 #[derive(Serialize)]
 pub struct Stats {
     cpu: String,
+    usage: Option<u64>,
     gpu: Vec<String>,
     ram: u64,
     available: u64,
@@ -141,6 +142,7 @@ pub fn stats(dir: &Path) -> Stats {
     }
     Stats {
         cpu,
+        usage: cpu_usage(),
         gpu,
         ram: mem.ullTotalPhys,
         available: mem.ullAvailPhys,
@@ -151,4 +153,25 @@ pub fn stats(dir: &Path) -> Stats {
             .unwrap_or(0),
         blocked: blocked(),
     }
+}
+fn cpu_usage() -> Option<u64> {
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+    let mut last = LAST.lock().ok()?;
+    let (mut idle, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    if unsafe {
+        windows_sys::Win32::System::Threading::GetSystemTimes(&mut idle, &mut kernel, &mut user)
+    } == 0
+    {
+        return None;
+    }
+    let time = |v: FILETIME| ((v.dwHighDateTime as u64) << 32) | v.dwLowDateTime as u64;
+    let (total, idle) = (time(kernel) + time(user), time(idle));
+    let (prev, rest) = last.replace((total, idle))?;
+    let elapsed = total.checked_sub(prev)?;
+    (elapsed > 0).then(|| 100 - elapsed.min(idle.saturating_sub(rest)) * 100 / elapsed)
 }

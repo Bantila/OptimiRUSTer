@@ -1,0 +1,574 @@
+@layer theme,base,components,utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./components";
+@source "./shell.tsx";
+@source "./workshop.tsx";
+@theme inline {
+  --color-primary: var(--accent);
+  --color-primary-foreground: #181619;
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-accent: var(--hover);
+  --color-ring: var(--accent);
+  --color-input: var(--border);
+  --color-muted-foreground: var(--muted);
+}
+:root:root {
+  --bg: #101012;
+  --panel: #1b1b1f;
+  --side: #151517;
+  --border: #303034;
+  --hover: #29292f;
+  --text: #f4f4f5;
+  --muted: #aaaab4;
+  --accent: #ffa473;
+  --pad: clamp(20px, 2.55vw, 52px);
+  --active: color-mix(in srgb, var(--accent) 12%, var(--side));
+  --control: #242428;
+  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  scrollbar-color: #434349 transparent;
+}
+:root:root[data-accent="iris"] {
+  --accent: #b6a2ff;
+}
+:root:root[data-accent="mint"] {
+  --accent: #73e0b5;
+}
+* {
+  scrollbar-color: #46464d transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  grid-template-columns: clamp(212px, 18.3vw, 270px) minmax(0, 1fr);
+}
+aside {
+  padding: 0 12px;
+}
+aside .brand {
+  height: 74px;
+  padding-left: 13px;
+  font-size: clamp(19px, 1.56vw, 25px);
+  gap: 10px;
+  font-weight: 720;
+  letter-spacing: -0.7px;
+}
+.brand b,
+.brand .lucide {
+  color: var(--accent);
+}
+.brand .lucide {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.4;
+}
+nav h5,
+nav h5:first-child {
+  margin: 17px 12px 8px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+nav section:first-child h5 {
+  margin-top: 5px;
+}
+nav button[data-slot] {
+  height: clamp(32px, 4.55vh, 45px);
+  margin-bottom: 2px;
+  color: #c2c2cb;
+  font-size: 14px;
+  letter-spacing: 0.002em;
+  border-radius: 8px;
+  gap: 12px;
+}
+nav button.active[data-slot],
+nav button.active[data-slot]:hover {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 650;
+}
+nav > button:last-child {
+  margin-top: 12px;
+}
+nav button[data-slot] .lucide {
+  width: 18px;
+  height: 18px;
+}
+.bottom {
+  padding: 13px 4px 16px;
+}
+.bottom .launch,
+.primary.primary {
+  color: #191517;
+  background: var(--accent);
+  font-weight: 650;
+  border-color: transparent;
+}
+.game {
+  padding-bottom: 10px;
+  font-size: 13px;
+}
+.game small {
+  font-size: 12px;
+}
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  height: 76px;
+  gap: 8px;
+}
+header h1 {
+  font-size: clamp(22px, 2vw, 30px);
+  letter-spacing: -0.035em;
+  font-weight: 680;
+}
+header .titleGroup button {
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  width: 36px;
+  justify-content: start;
+}
+header .search {
+  width: clamp(136px, 16vw, 275px);
+}
+button:not(
+  .plain,
+  .primary,
+  .launch,
+  .active,
+  .presets button,
+  .tabs button,
+  nav button,
+  .bound,
+  .pending
+),
+.search,
+select,
+input:not([type="checkbox"], [type="range"], [type="color"], [type="search"]),
+textarea {
+  background: var(--control);
+  border-color: #39393f;
+}
+button:not(:disabled):hover:not(.primary, .launch, .active) {
+  background: var(--hover);
+  color: var(--text);
+}
+button.primary:hover:not(:disabled),
+button.launch:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 84%, white);
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+.search:focus-within,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.presets button {
+  height: clamp(105px, 9.8vw, 164px);
+  border: 1px solid #ffffff15;
+  border-radius: 12px;
+}
+.presets button:hover {
+  border-color: var(--accent);
+}
+.presets button div {
+  font-size: clamp(14px, 1.25vw, 19px);
+  bottom: 14px;
+  left: 15px;
+}
+.tabs {
+  background: var(--panel);
+  border-radius: 9px;
+  display: inline-flex;
+  padding: 4px;
+  gap: 3px;
+  margin: 20px 0 14px;
+  border: 1px solid var(--border);
+}
+.tabs button {
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  padding: 0 15px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tabs button.selected {
+  background: #38383f;
+  color: var(--text);
+  box-shadow: 0 1px 5px #0003;
+}
+.tabs button.selected:hover:not(:disabled) {
+  background: #38383f;
+}
+.panel,
+.block,
+dialog,
+footer {
+  background: var(--panel);
+  border-color: var(--border);
+}
+.panel .row {
+  min-height: 64px;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.panel .row:hover {
+  background: #ffffff03;
+}
+.panel .row.changed {
+  background: var(--active);
+}
+.panel .row small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.panel .row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root[data-density="compact"] .panel .row {
+  min-height: 46px;
+  padding: 5px 16px;
+}
+footer {
+  padding: 12px var(--pad);
+  background: var(--side);
+  min-height: 64px;
+  font-size: 14px;
+}
+.status {
+  color: var(--muted);
+}
+.status svg {
+  color: #77c7a2;
+}
+.bottom .dot {
+  background: #77c7a2;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.choice input {
+  flex: none;
+}
+.choice small {
+  display: block;
+  color: var(--muted);
+}
+.stage[draggable] {
+  cursor: grab;
+}
+button.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #fff7;
+}
+input[type="range"]::-webkit-slider-thumb {
+  background: var(--accent);
+}
+.sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.sheet p,
+.sheet h2 {
+  margin: 0;
+}
+.sheet label {
+  width: min(100%, 560px);
+  display: grid;
+  gap: 8px;
+}
+.sheet textarea {
+  padding: 10px;
+  height: auto;
+}
+.sheet button {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
+.sheet [role="alert"] {
+  color: #ffb5a2;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles .tile[data-slot] {
+  height: auto;
+  min-height: 84px;
+  gap: 14px;
+  padding: 15px 17px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  white-space: normal;
+  justify-content: flex-start;
+}
+.tiles .tile[data-slot]:hover {
+  background: var(--hover);
+  border-color: #505058;
+}
+.tile .glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  background: #2c2c32;
+  border-radius: 11px;
+  color: var(--accent);
+}
+.tile .glyph svg {
+  width: 22px;
+  height: 22px;
+}
+.tileText {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tileText strong {
+  font-size: 15px;
+  font-weight: 640;
+}
+.tileText small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.tile > svg {
+  color: var(--muted);
+}
+#toolback {
+  margin-bottom: 14px;
+}
+.screenFrame {
+  display: grid;
+  place-items: center;
+  width: min(380px, 100%);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.screenFrame div {
+  background: var(--active);
+  color: var(--accent);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+.step {
+  font-size: 14px;
+  background: var(--control);
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+:root[data-rail="mini"] body {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+:root[data-rail="mini"] aside :is(h5, span, .game) {
+  display: none;
+}
+:root[data-rail="mini"] aside :is(button, .brand) {
+  padding: 0;
+  justify-content: center;
+}
+@media (max-height: 780px) {
+  aside .brand,
+  header {
+    height: 62px;
+  }
+  nav h5,
+  nav h5:first-child {
+    margin: 10px 12px 6px;
+  }
+  nav button[data-slot] {
+    height: 31px;
+  }
+}
+@media (max-width: 900px) {
+  body {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  aside :is(h5, span, .game) {
+    display: none;
+  }
+  aside :is(button, .brand) {
+    padding: 0;
+    justify-content: center;
+  }
+  header .actions span {
+    display: none;
+  }
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  :root:root {
+    --pad: 12px;
+  }
+  body,
+  :root[data-rail="mini"] body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 51px 1fr;
+  }
+  aside {
+    flex-direction: row;
+    align-items: center;
+    overflow: auto;
+    padding: 0 5px;
+  }
+  aside .brand,
+  .bottom,
+  .titleGroup button {
+    display: none;
+  }
+  nav,
+  nav section {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 0;
+  }
+  nav button[data-slot] {
+    width: 42px;
+    height: 42px;
+    margin: 0;
+  }
+  header {
+    height: 60px;
+  }
+  .actions {
+    gap: 4px;
+  }
+  header .search {
+    width: 105px;
+  }
+  header h1 {
+    font-size: 18px;
+  }
+  header .actions button[data-slot] {
+    width: 33px;
+    padding: 0;
+  }
+  .grid,
+  .split,
+  .presets {
+    grid-template-columns: 1fr;
+  }
+  .presets {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .presets button {
+    height: 82px;
+  }
+  .presets button div {
+    left: 8px;
+    bottom: 8px;
+  }
+  .tabs {
+    gap: 2px;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .tabs button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .row,
+  .line,
+  header,
+  footer,
+  .metrics {
+    flex-wrap: wrap;
+  }
+  .panel .row {
+    padding: 12px;
+  }
+  .controls {
+    min-width: 0;
+    width: 100%;
+  }
+  .controls input[type="range"] {
+    width: 0;
+    flex: 1;
+  }
+  .row small,
+  .wrap,
+  pre,
+  code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .keyboard {
+    overflow: auto;
+  }
+  .keyboard div {
+    min-width: 640px;
+  }
+  footer {
+    gap: 4px;
+  }
+  .status {
+    font-size: 12px;
+  }
+  footer button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  article .block {
+    min-width: 0;
+  }
+  article button {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .presets button:hover canvas {
+    transform: none;
+  }
+}

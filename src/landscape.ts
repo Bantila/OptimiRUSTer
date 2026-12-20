@@ -33,7 +33,52 @@ export function landscape(canvas: HTMLCanvasElement, theme: number) {
       "#343b59",
       "#20273e",
     ],
-  ][theme === 3 ? 0 : theme];
+    [
+      "#733c37",
+      "#fab75d",
+      "#fff3ba",
+      "#bb6141",
+      "#934434",
+      "#532f2a",
+      "#291e21",
+    ],
+    [
+      "#6599ba",
+      "#e5f7ff",
+      "#ffffff",
+      "#92b6d1",
+      "#5785aa",
+      "#275575",
+      "#173149",
+    ],
+    [
+      "#0b102c",
+      "#484682",
+      "#eeeefd",
+      "#393767",
+      "#2a2850",
+      "#181937",
+      "#0b0e1c",
+    ],
+    [
+      "#e88652",
+      "#ffe493",
+      "#fff6da",
+      "#db9a64",
+      "#b66849",
+      "#753e2c",
+      "#38271f",
+    ],
+    [
+      "#77887e",
+      "#e8e4d7",
+      "#fffdf0",
+      "#b1b8aa",
+      "#899a8e",
+      "#566c62",
+      "#364d45",
+    ],
+  ][theme];
   function path(points: number[], color: string, stroke = 0) {
     ctx.beginPath();
     for (let i = 0; i < points.length; i += 2)
@@ -114,7 +159,7 @@ export function landscape(canvas: HTMLCanvasElement, theme: number) {
       path([585 + 60 * n, 119, 585 + 120 * n, 119], sun, 5);
       path([585, 119 + 60 * n, 585, 119 + 120 * n], sun, 5);
     }
-  } else if (theme === 0) {
+  } else if (theme === 0 || theme === 5 || theme === 6) {
     for (const [x, y, k] of [
       [450, 102, 0.72],
       [712, 32, 1],
@@ -145,7 +190,7 @@ export function landscape(canvas: HTMLCanvasElement, theme: number) {
       }
       ctx.restore();
     }
-  } else if (theme === 1) {
+  } else if (theme === 1 || theme === 7) {
     rect(561, 90, 80, 54);
     rect(548, 87, 107, 9);
     rect(544, 132, 116, 8);

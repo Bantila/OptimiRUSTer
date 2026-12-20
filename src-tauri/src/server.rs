@@ -59,6 +59,7 @@ pub fn server_path() -> Result<String> {
 }
 #[tauri::command]
 pub fn start_server(path: String, seed: u32, world: u32, port: u32, players: u32) -> Result<u32> {
+    crate::allow_changes()?;
     let exe = locate()?;
     if exe != std::path::Path::new(&path) {
         return Err("Изменился путь сервера".into());
@@ -85,4 +86,48 @@ fn local_only() {
     assert!(a.windows(2).any(|p| p == ["+server.ip", "127.0.0.1"]));
     assert!(args(0, 2000, 0, 2).is_err());
     assert!(args(u32::MAX, 2000, 28015, 2).is_err());
+}
+
+#[derive(serde::Serialize)]
+pub struct Status {
+    pid: Option<u32>,
+    path: Option<String>,
+    plugins: Vec<String>,
+    exit: Option<String>,
+}
+#[tauri::command]
+pub fn server_status() -> Result<Status> {
+    let mut guard = SERVER.lock().map_err(err)?;
+    let mut pid = None;
+    let mut exit = None;
+    if let Some(server) = guard.as_mut() {
+        if let Some(result) = server.try_wait().map_err(err)? {
+            exit = Some(result.to_string())
+        } else {
+            pid = Some(server.id())
+        }
+    }
+    let path = locate().ok();
+    let mut plugins = Vec::new();
+    if let Some(dir) = path.as_ref().and_then(|p| p.parent()) {
+        for folder in ["oxide/plugins", "carbon/plugins"] {
+            if let Ok(files) = dir.join(folder).read_dir() {
+                for f in files.flatten().take(500) {
+                    if f.path()
+                        .extension()
+                        .is_some_and(|s| s.eq_ignore_ascii_case("cs"))
+                    {
+                        plugins.push(format!("{folder}/{}", f.file_name().to_string_lossy()))
+                    }
+                }
+            }
+        }
+    }
+    plugins.sort();
+    Ok(Status {
+        pid,
+        exit,
+        plugins,
+        path: path.map(|p| p.display().to_string()),
+    })
 }

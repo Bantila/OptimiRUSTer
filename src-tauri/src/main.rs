@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bench;
 mod config;
+mod desktop;
 mod machine;
 mod server;
 use config::*;
@@ -8,6 +9,12 @@ use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex};
 use tauri::Manager;
 
+fn allow_changes() -> Result<()> {
+    if !cfg!(feature = "fixture") && std::env::var_os("OPTIMIRUSTER_READ_ONLY").is_some() {
+        return Err("Проверка без записи".into());
+    }
+    Ok(())
+}
 struct Store {
     dir: PathBuf,
     base: PathBuf,
@@ -67,6 +74,7 @@ impl Store {
             build: self.build.clone(),
             view: self.load()?.view(),
             profiles: profiles(&self.base),
+            archive: profiles(&self.base.join("archive")),
             stats: machine::stats(&self.dir),
         })
     }
@@ -78,6 +86,7 @@ struct Data {
     build: String,
     view: View,
     profiles: Vec<Profile>,
+    archive: Vec<Profile>,
     stats: machine::Stats,
 }
 #[tauri::command]
@@ -100,6 +109,7 @@ fn save(
     cfg: Map,
     binds: Map,
 ) -> Result<Vec<Profile>> {
+    allow_changes()?;
     let _guard = s.lock.lock().map_err(err)?;
     s.current(&revision)?
         .edit(&cfg, &binds)?
@@ -115,6 +125,7 @@ fn apply(
     restore: Option<String>,
     scope: String,
 ) -> Result<Data> {
+    allow_changes()?;
     let _guard = s.lock.lock().map_err(err)?;
     let before = s.current(&revision)?;
     let after = match restore {
@@ -137,16 +148,85 @@ fn apply(
     s.data()
 }
 #[tauri::command]
+fn archive_profile(s: tauri::State<Store>, id: String, undo: bool) -> Result<Vec<Profile>> {
+    allow_changes()?;
+    let _guard = s.lock.lock().map_err(err)?;
+    let archive = s.base.join("archive");
+    let (src, dst) = if undo {
+        (&archive, &s.base)
+    } else {
+        (&s.base, &archive)
+    };
+    profile_files(src, &id)?;
+    std::fs::create_dir_all(dst).map_err(err)?;
+    if dst.join(&id).exists() {
+        return Err("Такая копия уже существует".into());
+    }
+    std::fs::rename(src.join(&id), dst.join(&id)).map_err(err)?;
+    Ok(profiles(&s.base))
+}
+#[tauri::command]
+fn recovery_options(s: tauri::State<Store>) -> Vec<Profile> {
+    if !s.dir.is_dir()
+        || ["client.cfg", "keys.cfg"]
+            .iter()
+            .all(|n| s.dir.join(n).exists())
+    {
+        return vec![];
+    }
+    profiles(&s.base)
+}
+#[tauri::command]
+fn recover(s: tauri::State<Store>, id: String) -> Result<Vec<String>> {
+    allow_changes()?;
+    let _guard = s.lock.lock().map_err(err)?;
+    if let Some(process) = machine::blocked() {
+        return Err(format!("Закройте {process}"));
+    }
+    fill_missing(&s.dir, &profile_files(&s.base, &id)?)
+}
+#[tauri::command]
 fn launch() -> Result<()> {
+    allow_changes()?;
     std::process::Command::new(r"C:\Windows\explorer.exe")
         .arg("steam://rungameid/252490")
         .spawn()
         .map_err(err)?;
     Ok(())
 }
+#[tauri::command]
+fn favorites(
+    s: tauri::State<Store>,
+    op: String,
+    expected: Option<String>,
+    id: Option<String>,
+) -> Result<Favorites> {
+    if !s.dir.is_dir() {
+        return Err("Не найдена папка игры".into());
+    }
+    let _guard = s.lock.lock().map_err(err)?;
+    let base = s.base.join("favorites");
+    if op == "list" {
+        return favorite_info(&s.dir, &base);
+    }
+    allow_changes()?;
+    if op == "restore"
+        && let Some(process) = machine::blocked()
+    {
+        return Err(format!("Закройте {process}"));
+    }
+    match (op.as_str(), id) {
+        ("backup", None) => save_favorites(&s.dir, &base, expected, None),
+        ("restore", Some(key)) => save_favorites(&s.dir, &base, expected, Some(key)),
+        _ => Err("Неизвестная операция".into()),
+    }
+}
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
+            if std::env::var_os("OPTIMIRUSTER_SMOKE").is_some() {
+                app.get_webview_window("main").expect("main").hide()?;
+            }
             app.manage(Store::new(app));
             Ok(())
         })
@@ -157,10 +237,28 @@ fn main() {
             save,
             apply,
             launch,
+            favorites,
+            recovery_options,
+            recover,
+            server::server_status,
+            desktop::open_tool,
+            desktop::display_modes,
+            desktop::try_display,
+            desktop::confirm_display,
+            desktop::restore_display,
+            desktop::plans,
+            desktop::change_plan,
+            desktop::connections,
+            archive_profile,
             bench::capture,
             server::server_path,
             server::start_server
         ])
+        .on_window_event(|_, ev| {
+            if matches!(ev, tauri::WindowEvent::Destroyed) {
+                let _ = desktop::restore_display();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("OptimiRUSTer");
 }

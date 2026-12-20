@@ -111,6 +111,7 @@ export type Values = Record<string, string>;
 export type View = { cfg: Values; binds: Values; revision: string };
 export type Stats = {
   cpu: string;
+  usage: number | null;
   gpu: string[];
   ram: number;
   available: number;
@@ -127,6 +128,7 @@ export type Data = {
   view: View;
   stats: Stats;
   profiles: Profile[];
+  archive: Profile[];
 };
 export type Specs = Record<
   string,
@@ -208,7 +210,7 @@ export const preset = (n: number): Values =>
           a[n] === true ? "True" : a[n] === false ? "False" : String(a[n]),
         ]),
       );
-export function crosshair(v: Values) {
+export function crosshair(v: Values, moving = false) {
   const num = (key: string) =>
     Math.min(50, Math.max(0, Number(v["crosshair." + key]) || 0));
   const col = (key: string) =>
@@ -216,7 +218,11 @@ export function crosshair(v: Values) {
       ? v["crosshair." + key]
       : "#ffffff";
   const len = num("line_length"),
-    gap = num("line_gap"),
+    gap =
+      num("line_gap") +
+      (moving && v["crosshair.dynamic_spacing"] === "True"
+        ? 6 * num("dynamic_spacing_scale")
+        : 0),
     dot = num("dot_size") / 2,
     w = num("line_thickness");
   const shape = `<g fill="${col("fill_color")}" fill-opacity="${num("fill_opacity")}" stroke="${col("outline_color")}" stroke-width="${v["crosshair.outline"] === "True" ? num("outline_thickness") : 0}" stroke-opacity="${num("outline_opacity")}">

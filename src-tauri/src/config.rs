@@ -295,3 +295,145 @@ pub fn commit(dir: &Path, base: &Path, before: &Files, after: &Files) -> Result<
     }
     Ok(())
 }
+
+pub fn fill_missing(dir: &Path, files: &Files) -> Result<Vec<String>> {
+    if !dir.is_dir() {
+        return Err("Папка cfg не найдена".into());
+    }
+    let mut created = Vec::new();
+    for (name, value) in [("client.cfg", &files.client), ("keys.cfg", &files.keys)] {
+        let path = dir.join(name);
+        if path.try_exists().map_err(err)? {
+            continue;
+        }
+        let tmp = path.with_extension(format!("{}.{}.tmp", std::process::id(), now()));
+        write_new(&tmp, value).map_err(err)?;
+        // An exclusive hard link publishes a complete file and cannot replace a raced-in CFG.
+        let result = fs::hard_link(&tmp, &path);
+        let _ = fs::remove_file(tmp);
+        result.map_err(|e| {
+            format!("Не удалось создать {name} • {e}. Проверьте уже созданные файлы.")
+        })?;
+        if &read(&path)? != value {
+            return Err(format!("Проверка {name} не пройдена"));
+        }
+        created.push(name.to_string())
+    }
+    if created.is_empty() {
+        return Err("Оба файла уже существуют. Обновите данные.".into());
+    }
+    Ok(created)
+}
+
+#[derive(Serialize)]
+pub struct Favorites {
+    current: Option<String>,
+    backups: Vec<String>,
+}
+fn digest(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+fn snapshot(base: &Path, content: &str) -> Result<()> {
+    fs::create_dir_all(base).map_err(err)?;
+    let dest = base.join(format!("{}-{}.cfg", now(), digest(content)));
+    write_new(&dest, content).map_err(err)?;
+    if read(&dest)? != content {
+        return Err("Проверка копии избранного не пройдена".into());
+    }
+    Ok(())
+}
+fn favorite_id(id: &str) -> bool {
+    id.split_once('-').is_some_and(|(stamp, hash)| {
+        stamp.len() == 13
+            && stamp.bytes().all(|b| b.is_ascii_digit())
+            && hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+pub fn favorite_info(dir: &Path, base: &Path) -> Result<Favorites> {
+    let file = dir.join("favorites.cfg");
+    let current = if file.try_exists().map_err(err)? {
+        Some(digest(&read(&file)?))
+    } else {
+        None
+    };
+    let mut backups = Vec::new();
+    if base.try_exists().map_err(err)? {
+        for entry in fs::read_dir(base).map_err(err)?.flatten() {
+            if let Some(id) = entry.file_name().to_string_lossy().strip_suffix(".cfg")
+                && favorite_id(id)
+            {
+                backups.push(id.to_string())
+            }
+        }
+    }
+    backups.sort_by(|a, b| b.cmp(a));
+    Ok(Favorites { current, backups })
+}
+pub fn save_favorites(
+    dir: &Path,
+    base: &Path,
+    expected: Option<String>,
+    restore: Option<String>,
+) -> Result<Favorites> {
+    let file = dir.join("favorites.cfg");
+    let before = if file.try_exists().map_err(err)? {
+        Some(read(&file)?)
+    } else {
+        None
+    };
+    if before.as_deref().map(digest) != expected {
+        return Err("Избранное изменилось. Обновите список.".into());
+    }
+    if let Some(id) = restore {
+        if !favorite_id(&id) {
+            return Err("Неверная копия".into());
+        }
+        let content = read(&base.join(format!("{id}.cfg")))?;
+        if id.split_once('-').unwrap().1 != digest(&content) {
+            return Err("Копия избранного изменена".into());
+        }
+        if let Some(value) = before {
+            if value == content {
+                return Err("Список уже совпадает".into());
+            }
+            snapshot(base, &value)?;
+            replace(&file, &value, &content)?;
+        } else {
+            write_new(&file, &content).map_err(err)?
+        }
+        if read(&file)? != content {
+            return Err("Не удалось проверить избранное".into());
+        }
+    } else {
+        snapshot(base, before.as_deref().ok_or("Нет favorites.cfg")?)?
+    }
+    favorite_info(dir, base)
+}
+#[test]
+fn favorites_guard() {
+    let dir = std::env::temp_dir().join(format!("optimi-fav-{}-{}", std::process::id(), now()));
+    let base = dir.join("history");
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("favorites.cfg");
+    fs::write(&file, "A").unwrap();
+    let result = save_favorites(&dir, &base, Some(digest("A")), None).unwrap();
+    let id = Some(result.backups[0].clone());
+    fs::write(&file, "B").unwrap();
+    assert!(save_favorites(&dir, &base, result.current, id.clone()).is_err());
+    assert_eq!(read(&file).unwrap(), "B");
+    assert!(save_favorites(&dir, &base, Some(digest("B")), Some("../escape".into())).is_err());
+    let restored = save_favorites(&dir, &base, Some(digest("B")), id.clone()).unwrap();
+    assert_eq!(restored.backups.len(), 2);
+    assert_eq!(read(&file).unwrap(), "A");
+    fs::write(
+        base.join(format!("{}.cfg", id.as_ref().unwrap())),
+        "tampered",
+    )
+    .unwrap();
+    assert!(save_favorites(&dir, &base, Some(digest("A")), id).is_err());
+    fs::remove_dir_all(dir).unwrap();
+}

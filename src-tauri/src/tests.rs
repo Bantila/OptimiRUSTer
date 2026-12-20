@@ -97,3 +97,21 @@ fn rollback_locked_second_file() {
     assert_eq!(backups[0].revision, original.revision());
     fs::remove_dir_all(&base).unwrap()
 }
+#[test]
+fn recover_only_missing() {
+    let root =
+        std::env::temp_dir().join(format!("optimi-recovery-{}-{}", std::process::id(), now()));
+    fs::create_dir(&root).unwrap();
+    let old = example();
+    assert_eq!(
+        fill_missing(&root, &old).unwrap(),
+        ["client.cfg", "keys.cfg"]
+    );
+    assert_eq!(Files::load(&root).unwrap(), old);
+    assert!(fill_missing(&root, &old).is_err());
+    fs::write(root.join("keys.cfg"), "bind a +right").unwrap();
+    fs::remove_file(root.join("client.cfg")).unwrap();
+    assert_eq!(fill_missing(&root, &old).unwrap(), ["client.cfg"]);
+    assert_eq!(Files::load(&root).unwrap().keys, "bind a +right");
+    fs::remove_dir_all(&root).unwrap();
+}

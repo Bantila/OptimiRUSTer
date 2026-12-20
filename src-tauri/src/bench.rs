@@ -44,7 +44,7 @@ fn extract(csv: &str) -> Result<Vec<f64>> {
 }
 #[tauri::command]
 pub async fn capture(seconds: u32) -> Result<Vec<f64>> {
-    if !matches!(seconds, 30 | 60 | 180) {
+    if !matches!(seconds, 30 | 60 | 180 | 900) {
         return Err("Проверьте длительность".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
