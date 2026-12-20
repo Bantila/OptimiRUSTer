@@ -97,7 +97,9 @@ try {
   await click("review");
   await page.locator(".diff").nth(5).waitFor();
   await snap("diff");
-  await click("close");
+  assert(await page.getByRole("dialog", { name: /.+/ }).isVisible());
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "hidden" });
   await click("go:2");
   await snap("keyboard");
   await click("newbind");
@@ -212,6 +214,25 @@ try {
       assert.equal(await page.locator(".cameras button").count(), 2);
     }
   }
+  await page.setViewportSize({ width: 940, height: 640 });
+  const activate = async (act, selected) => {
+    const control = page.locator(`[data-act="${act}"]`);
+    await control.press("Enter");
+    await page.locator(`[data-act="${act}"]${selected}:focus`).waitFor();
+  };
+  for (let j = 11; j >= 0; j--) {
+    await activate("go:" + j, '[aria-current="page"]');
+    const overflow = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll("body,header,article,footer,nav button"),
+      ].some((e) => e.scrollWidth > e.clientWidth + 1),
+    );
+    assert(!overflow, "compact overflow " + j);
+  }
+  await activate("tab:1", '[aria-pressed="true"]');
+  await page.keyboard.press("Tab");
+  assert(await page.locator('[data-act="tab:2"]:focus').isVisible());
+  console.log("compact navigation OK");
   assert.deepEqual(errors, []);
   console.log("smoke OK");
 } catch (e) {

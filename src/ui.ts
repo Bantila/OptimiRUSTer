@@ -147,7 +147,7 @@ export function toast(s: unknown) {
 }
 export const dialog = el<HTMLDialogElement>("dialog");
 export function modal(title: string, html: string, buttons: string) {
-  dialog.innerHTML = `<div class="line"><h2>${esc(title)}</h2>${button("close", "", "X", "plain", 'aria-label="Закрыть"')}</div><section>${html}</section><div class="actions">${button("close", "Отмена")}${buttons}</div>`;
+  dialog.innerHTML = `<div class="line"><h2 id="dialog-title">${esc(title)}</h2>${button("close", "", "X", "plain", 'aria-label="Закрыть"')}</div><section>${html}</section><div class="actions">${button("close", "Отмена")}${buttons}</div>`;
   if (!dialog.open) dialog.showModal();
   icons();
 }

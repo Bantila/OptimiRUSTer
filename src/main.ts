@@ -65,7 +65,7 @@ const groupsFor = () =>
 function menu() {
   el("aside").innerHTML =
     `<div class="brand"><svg viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M16 1 30 9v14l-14 8L2 23V9zm0 6L7 12v8l9 5 9-5v-8zM13 13h6v6h-6z"/></svg>OptimiRUSTer</div>
- <nav>${nav.map(([title, icon], j) => `${j === 0 ? "<h5>Настройки Rust</h5>" : j === 5 ? "<h5>Система</h5>" : j === 7 ? "<h5>Помощники</h5>" : ""}${b("go:" + j, title, icon, page === j ? "active" : "")}`).join("")}</nav>
+ <nav aria-label="Разделы">${nav.map(([title, icon], j) => `${j === 0 ? "<h5>Настройки Rust</h5>" : j === 5 ? "<h5>Система</h5>" : j === 7 ? "<h5>Помощники</h5>" : ""}${b("go:" + j, title, icon, page === j ? "active" : "", page === j ? 'aria-current="page"' : "")}`).join("")}</nav>
  <div class="bottom"><div title="${esc(data.dir)}" class="game"><span class="dot"></span>Rust <small>${esc(data.build)}</small></div>${b("launch", "Запустить Rust", "Play", "launch")}</div>`;
 }
 function header() {
@@ -129,7 +129,7 @@ function settings() {
       : "";
   const tabs =
     !search && list.length > 1
-      ? `<div class="tabs">${list.map((name, j) => b("tab:" + j, name, "", tab === j ? "selected" : "")).join("")}</div>`
+      ? `<div class="tabs">${list.map((name, j) => b("tab:" + j, name, "", tab === j ? "selected" : "", `aria-pressed="${tab === j}"`)).join("")}</div>`
       : "";
   const content = html || empty("Нет подходящих параметров в client.cfg");
   if (page === 3)
@@ -295,10 +295,12 @@ async function action(act: string) {
       search = "";
       articles.scrollTop = 0;
       render();
+      el<HTMLButtonElement>("nav .active").focus();
       break;
     case "tab":
       tab = +k;
       body();
+      el<HTMLButtonElement>(".tabs .selected").focus();
       break;
     case "preset":
       bulk(preset(+k));
