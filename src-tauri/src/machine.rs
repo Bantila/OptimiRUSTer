@@ -40,6 +40,7 @@ pub fn detect() -> Option<(PathBuf, String)> {
     for drive in 'C'..='Z' {
         roots.push(PathBuf::from(format!(r"{drive}:\SteamLibrary")))
     }
+    let mut fallback = None;
     for root in roots {
         let apps = root.join("steamapps");
         let Ok(m) = fs::read_to_string(apps.join("appmanifest_252490.acf")) else {
@@ -49,17 +50,23 @@ pub fn detect() -> Option<(PathBuf, String)> {
             continue;
         }
         let path = apps.join("common").join("Rust");
-        if path.join("RustClient.exe").is_file() && path.join("cfg").is_dir() {
-            return Some((
+        if path.join("RustClient.exe").is_file() {
+            let game = (
                 path.join("cfg"),
                 m.lines()
                     .find_map(|s| field(s, "buildid"))
                     .unwrap_or("?")
                     .to_owned(),
-            ));
+            );
+            if game.0.is_dir() {
+                return Some(game);
+            }
+            if !game.0.exists() && fallback.is_none() {
+                fallback = Some(game)
+            }
         }
     }
-    None
+    fallback
 }
 pub fn blocked() -> Option<String> {
     unsafe {

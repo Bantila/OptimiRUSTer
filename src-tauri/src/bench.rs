@@ -63,6 +63,9 @@ pub async fn capture(seconds: u32) -> Result<Vec<f64>> {
         }
         #[cfg(feature = "fixture")]
         {
+            if seconds == 60 {
+                return Ok(vec![10.; 6000]);
+            }
             Ok([vec![10.; 95], vec![20.; 4], vec![100.]].concat())
         }
         #[cfg(not(feature = "fixture"))]

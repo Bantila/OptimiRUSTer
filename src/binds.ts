@@ -1,5 +1,5 @@
-import { button as b, esc, type Values } from "./ui";
-const commands: Record<string, Values> = {
+import type { Values } from "./ui";
+export const commands: Record<string, Values> = {
   Движение: {
     Бег: "forward;sprint",
     Автоплавание: "forward;sprint;jump",
@@ -67,42 +67,7 @@ const commands: Record<string, Values> = {
   },
 };
 export const library: Values = Object.assign({}, ...Object.values(commands));
-export function catalog() {
-  return `<input id="find-template" placeholder="Поиск по ${Object.keys(library).length} командам" type="text"><div id="templates">${Object.entries(
-    commands,
-  )
-    .map(
-      ([name, map]) =>
-        `<details ${name === "Движение" ? "open" : ""}><summary>${name} · ${Object.keys(map).length}</summary><div class="wrap">${Object.entries(
-          map,
-        )
-          .map(([label, v]) =>
-            b("add:" + label, label, "", "", `title="${esc(v)}"`),
-          )
-          .join("")}</div></details>`,
-    )
-    .join("")}</div>`;
-}
-document.addEventListener("input", (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.id !== "find-template") return;
-  document
-    .querySelectorAll<HTMLDetailsElement>("#templates details")
-    .forEach((section) => {
-      let count = 0;
-      section.querySelectorAll("button").forEach((btn) => {
-        btn.hidden = !((btn.textContent || "") + btn.title)
-          .toLowerCase()
-          .includes(t.value.toLowerCase());
-        if (!btn.hidden) count++;
-      });
-      section.hidden = count === 0;
-      section.open =
-        (!!t.value && !!count) ||
-        (!t.value && section === section.parentElement?.firstElementChild);
-    });
-});
-const keyboardRows = [
+export const keyboardRows = [
   "escape f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12",
   "backquote 1 2 3 4 5 6 7 8 9 0 minus equals backspace",
   "tab q w e r t y u i o p leftbracket rightbracket",
@@ -111,7 +76,7 @@ const keyboardRows = [
   "leftctrl leftalt space rightalt rightctrl leftarrow uparrow downarrow rightarrow",
   "mouse0 mouse1 mouse2 mouse3 mouse4 mousewheelup mousewheeldown",
 ];
-const labels: Values = {
+export const labels: Values = {
   escape: "Esc",
   backquote: "~",
   backspace: "⌫",
@@ -142,22 +107,3 @@ const labels: Values = {
   mousewheelup: "Колесо ↑",
   mousewheeldown: "Колесо ↓",
 };
-export function keyboard(all: Values, edits: Values) {
-  return `<details class="keyboard" open><summary>Клавиатура и мышь · подсвечены занятые клавиши</summary>${keyboardRows
-    .map(
-      (row) =>
-        `<div>${row
-          .split(" ")
-          .map((k) =>
-            b(
-              "edit:" + k,
-              labels[k] || k.toUpperCase(),
-              "",
-              k in edits ? "pending" : all[k] ? "bound" : "",
-              `title="${esc(all[k] || k)}"`,
-            ),
-          )
-          .join("")}</div>`,
-    )
-    .join("")}</details>`;
-}

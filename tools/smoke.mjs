@@ -89,6 +89,11 @@ try {
     await page.evaluate(() => [innerWidth, innerHeight]),
   );
   assert.equal(test, build === "TEST");
+  if (test)
+    await page.evaluate(() => {
+      localStorage.removeItem("optimiruster.series.v1");
+      localStorage.removeItem("optimirusterRuns");
+    });
   await snap("main");
   await page.locator("header input").fill("нет_такого_ключа_999999");
   await page.locator(".empty").waitFor();
@@ -200,7 +205,7 @@ try {
     await click("un" + archive);
     await page.locator('[data-act="' + archive + '"]').waitFor();
   }
-  for (let j = 0; j < 14; j++) {
+  for (let j = 0; j < 15; j++) {
     await click("go:" + j);
     assert.equal(
       await page
@@ -215,13 +220,31 @@ try {
       await page.locator("#backdrop").selectOption("7");
       await page.locator("#movement").check();
     }
-    if (j === 5) assert(await page.locator("#stats").isVisible());
+    if (j === 5) {
+      assert(await page.locator("#stats").isVisible());
+      await page
+        .locator("[data-sensor],article p:has-text('Нет доступных показаний')")
+        .first()
+        .waitFor();
+      if (test)
+        assert(
+          (await page.locator("[data-sensor]").first().innerText()).includes(
+            "58",
+          ),
+        );
+      console.log(
+        "adaptors with sensors",
+        await page.locator("[data-sensor]").count(),
+      );
+      await snap("sensors");
+    }
     if (j === 6 && test) {
       await click("run");
       await page.locator('[data-act="report:0"]').waitFor();
       const metrics = await page.locator(".metrics").first().innerText();
       for (const v of ["88.5", "27.8", "10"])
         assert(metrics.includes(v), metrics);
+      await page.locator(".adapter").first().waitFor();
       await click("report:0");
       console.log("fixture benchmark OK");
     }
@@ -237,33 +260,31 @@ try {
           "7,00",
         ),
       );
-      await page
-        .locator("#inventory")
-        .setInputFiles({
-          name: "inventory.json",
-          mimeType: "application/json",
-          buffer: Buffer.from(
-            JSON.stringify({
-              assets: [
-                {
-                  appid: 252490,
-                  assetid: "23",
-                  classid: "42",
-                  instanceid: "0",
-                  amount: "4",
-                },
-              ],
-              descriptions: [
-                {
-                  appid: 252490,
-                  classid: "42",
-                  instanceid: "0",
-                  market_hash_name: "Тест",
-                },
-              ],
-            }),
-          ),
-        });
+      await page.locator("#inventory").setInputFiles({
+        name: "inventory.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(
+          JSON.stringify({
+            assets: [
+              {
+                appid: 252490,
+                assetid: "23",
+                classid: "42",
+                instanceid: "0",
+                amount: "4",
+              },
+            ],
+            descriptions: [
+              {
+                appid: 252490,
+                classid: "42",
+                instanceid: "0",
+                market_hash_name: "Тест",
+              },
+            ],
+          }),
+        ),
+      });
       await page.locator("#valuation").waitFor();
       assert((await page.locator("#valuation").innerText()).includes("14.00"));
       await page.locator("#prices").fill("bad");
@@ -304,12 +325,99 @@ try {
       await page.getByText("Сейчас ·", { exact: false }).first().waitFor();
       await snap("optimizer");
       if (test) {
-        await page.locator(".sheet select").selectOption("1");
+        await page.locator(".sheet select").last().selectOption("1");
         await page.getByText("Переключить схему").click();
         await page.getByText("Вернуть исходную", { exact: true }).click();
         await page.getByText("Сейчас · Экономия").waitFor();
         await page.locator("#fpsTarget").fill("12");
         await page.locator("[role=alert]").first().waitFor();
+      }
+    }
+    if (j === 12 && test) {
+      await page.locator("#fpsTarget").fill("360");
+      await page.locator("#autoLaunch").check();
+      await page.locator("#autoStart").click();
+      await click("autoConfirm");
+      for (let step = 0; step < 4; step++) {
+        await page.locator("#autoMeasure").click();
+        await page
+          .locator(".series strong")
+          .nth(step)
+          .filter({ hasText: "88.5" })
+          .waitFor();
+        if (step < 3) {
+          await page.locator("#autoMeasure").waitFor();
+          const scale = ["1", "0.9", "0.75"][step];
+          assert(
+            read(cfg + "client.cfg", "utf8").includes(
+              'graphics.renderscale "' + scale + '"',
+            ),
+          );
+          assert.equal(read(cfg + "keys.cfg", "utf8"), keys);
+        }
+      }
+      await page.getByText("Выбран профиль · Исходный профиль").waitFor();
+      await snap("series");
+      assert.equal(read(cfg + "client.cfg", "utf8"), client);
+      await page.locator("#autoUndo").click();
+      await click("autoConfirm");
+      await page.locator("#autoStart").waitFor();
+      await page.locator("#autoLaunch").uncheck();
+      await page.locator("#autoStart").click();
+      await click("autoConfirm");
+      await page.locator("#autoPause").click();
+      await page.locator("#autoMeasure").click();
+      await page
+        .locator(".series strong")
+        .first()
+        .filter({ hasText: "88.5" })
+        .waitFor();
+      await click("go:5");
+      await click("go:12");
+      assert.equal(read(cfg + "client.cfg", "utf8"), client);
+      await page.locator("#autoPause").click();
+      await click("autoConfirm");
+      await page.locator("#autoMeasure").waitFor();
+      assert.notEqual(read(cfg + "client.cfg", "utf8"), client);
+      await page.locator("#autoUndo").click();
+      await click("autoConfirm");
+      await page.locator("#autoStart").waitFor();
+      assert.equal(read(cfg + "client.cfg", "utf8"), client);
+      await page.locator("#autoDuration").selectOption("60");
+      await page.locator("#fpsTarget").fill("90");
+      await page.locator("#autoStart").click();
+      await click("autoConfirm");
+      await page.locator("#autoMeasure").click();
+      await page.getByText("Выбран профиль · Исходный профиль").waitFor();
+      assert.equal(
+        await page
+          .locator(".series strong")
+          .filter({ hasText: "100 FPS" })
+          .count(),
+        1,
+      );
+      assert.equal(read(cfg + "client.cfg", "utf8"), client);
+      await page.locator("#autoFinish").click();
+      await click("autoConfirm");
+      await page.locator("#autoStart").waitFor();
+      console.log("auto series, pause, resume, rollback, early stop OK");
+    }
+    if (j === 14) {
+      await page.locator("#wtab3").waitFor();
+      await snap("windows");
+      if (test) {
+        await page.locator("#gamingSet").click();
+        await page.locator("#reviewWindows").click();
+        await page.locator("dialog .reg").nth(2).waitFor();
+        await click("commitWindows");
+        await page.locator(".applied").nth(2).waitFor();
+        await page.locator("#wtab3").click();
+        await page.getByText("Вернуть значения").first().click();
+        await click("commitWindows");
+        await page.locator("dialog").waitFor({ state: "hidden" });
+        await page.locator("#wtab0").click();
+        await page.locator(".applied").first().waitFor({ state: "hidden" });
+        console.log("registry fixture OK");
       }
     }
     if (j === 10 && test) {
@@ -349,12 +457,28 @@ try {
     }
   }
   await page.setViewportSize({ width: 940, height: 640 });
+  if (test) {
+    for (const scale of ["90", "110", "100"]) {
+      await click("go:13");
+      await page.locator("#uiScale").selectOption(scale);
+      await click("go:0");
+      assert(
+        await page.evaluate(
+          () =>
+            document.querySelector("footer").getBoundingClientRect().bottom <=
+              innerHeight + 1 &&
+            document.body.scrollWidth <= document.body.clientWidth + 1,
+        ),
+        "zoom " + scale,
+      );
+    }
+  }
   const activate = async (act, selected) => {
     const control = page.locator(`[data-act="${act}"]`);
     await control.press("Enter");
     await page.locator(`[data-act="${act}"]${selected}:focus`).waitFor();
   };
-  for (let j = 13; j >= 0; j--) {
+  for (let j = 14; j >= 0; j--) {
     await activate("go:" + j, '[aria-current="page"]');
     const overflow = await page.evaluate(() =>
       [

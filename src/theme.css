@@ -572,3 +572,133 @@ input[type="range"]::-webkit-slider-thumb {
     transform: none;
   }
 }
+#root,
+.shell {
+  display: contents;
+}
+.startup {
+  grid-column: 1/-1;
+  max-width: 680px;
+  margin: auto;
+  padding: 32px;
+  overflow: auto;
+  max-height: 100vh;
+}
+.sheet .wrap label {
+  width: auto;
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.sheet .wrap label input,
+.sheet .wrap label select {
+  width: 100%;
+  margin-top: 7px;
+}
+.sheet > .wrap,
+.series {
+  width: 100%;
+}
+.series {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 6px 0;
+}
+.series > div {
+  background: var(--side);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 15px;
+  display: grid;
+  gap: 6px;
+}
+.series strong {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.series .chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.reg {
+  display: grid;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.reg code,
+.sheet code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+[role="alert"] {
+  color: #ffaaa2;
+}
+.sheet .step {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sheet h2 svg,
+.applied svg,
+.diff svg,
+.row svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.sheet progress {
+  width: 100%;
+}
+.sheet .autolaunch {
+  display: flex;
+  align-items: center;
+  width: auto;
+  gap: 12px;
+}
+.autolaunch input {
+  flex-shrink: 0;
+}
+.sheet > .wrap label {
+  margin: 0;
+}
+.adapter {
+  color: var(--muted);
+  font-size: 14px;
+}
+.standalone {
+  margin: 20px auto;
+}
+.standalone summary {
+  padding: 10px 0;
+}
+:root[data-scale="90"] body {
+  zoom: 0.9;
+  height: calc(100dvh / 0.9);
+}
+:root[data-scale="110"] body {
+  zoom: 1.1;
+  height: calc(100dvh / 1.1);
+}
+@media (max-width: 1110px) and (min-width: 901px) {
+  :root[data-scale="110"] body {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  :root[data-scale="110"] aside :is(h5, span, .game) {
+    display: none;
+  }
+  :root[data-scale="110"] aside {
+    padding: 0 6px;
+  }
+  :root[data-scale="110"] aside button {
+    justify-content: center;
+    padding: 0;
+  }
+}

@@ -1,3 +1,4 @@
+import { Calculators } from "./calculators";
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -438,19 +439,20 @@ function Discord() {
     </>
   );
 }
-export function HomeTools() {
+export function HomeTools({
+  data,
+  go,
+}: {
+  data: Data;
+  go: (page: number) => void;
+}) {
   const [id, pick] = useState("");
   function select(next: string) {
     if (next === "art") {
-      document.querySelector<HTMLButtonElement>('[data-act="go:11"]')?.click();
+      go(11);
       return;
     }
     pick(next);
-    document.querySelectorAll<HTMLDetailsElement>(".calc").forEach((el, i) => {
-      el.hidden = next !== "calc" + i;
-      el.open = !el.hidden;
-    });
-    document.getElementById("dimensions")!.hidden = next !== "dpi";
     document.querySelector("article")!.scrollTop = 0;
     requestAnimationFrame(() =>
       document
@@ -472,6 +474,12 @@ export function HomeTools() {
     );
   const content: Record<string, ReactNode> = {
     cost: <Inventory />,
+    ...Object.fromEntries(
+      ["calc0", "calc1", "calc2", "dpi"].map((key) => [
+        key,
+        <Calculators key={key} id={key} data={data} />,
+      ]),
+    ),
     screen: <Display />,
     discord: <Discord />,
   };
@@ -496,7 +504,7 @@ export function HomeTools() {
   );
 }
 type Plan = { name: string; id: string; active: boolean };
-function Power() {
+export function Power() {
   const [plans, set] = useState<Plan[]>([]),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
@@ -576,82 +584,11 @@ function Power() {
     </Card>
   );
 }
-export function SystemTools({ data }: { data: Data }) {
-  const [target, set] = useState(localStorage.getItem("optimi.target") || "90");
-  const runs: {
-    fps: number;
-    one: number;
-    at: number;
-    build?: string;
-    revision?: string;
-  }[] = JSON.parse(localStorage.optimirusterRuns || "[]");
-  const last = runs.find(
-    (r) => r.build === data.build && r.revision === data.view.revision,
-  );
-  const valid = Number.isInteger(+target) && +target >= 30 && +target <= 360;
-  const ratio = last ? Math.min(last.fps, last.one * 1.6) / Number(target) : 0;
-  const tier = ratio < 0.75 ? 0 : ratio < 1 ? 1 : 2;
+export function WindowsLinks() {
   return (
     <>
-      <Card className="sheet">
-        <h2>
-          <Cpu />
-          Подбор графики
-        </h2>
-        <p>
-          Последний замер для этой сборки и сохранённых настроек. Для достижения
-          цели средний FPS должен быть не ниже заданного, а 1% Low — не ниже
-          62,5% цели. Это ориентир для выбора пресета. Правки сначала попадут в
-          очередь.
-        </p>
-        <label>
-          Цель в FPS
-          <input
-            id="fpsTarget"
-            type="number"
-            value={target}
-            min="30"
-            max="360"
-            onChange={(e) => {
-              set(e.target.value);
-              if (e.target.validity.valid)
-                localStorage.setItem("optimi.target", e.target.value);
-            }}
-          />
-        </label>
-        {!valid ? (
-          <p role="alert">Введите целое число от 30 до 360.</p>
-        ) : last ? (
-          <>
-            <strong>
-              {last.fps} FPS · 1% Low {last.one}
-            </strong>
-            {ratio >= 1 ? (
-              <p>
-                Цель достигнута по выбранному критерию. Сохраните текущий
-                профиль.
-              </p>
-            ) : (
-              <Button className="primary" data-act={"preset:" + tier}>
-                В очередь · {tier ? "Баланс" : "Больше FPS"}
-              </Button>
-            )}
-          </>
-        ) : (
-          <p>
-            Пока нет подходящего замера. Сохраните настройки и измерьте FPS в
-            Rust.
-          </p>
-        )}
-        <div className="wrap">
-          <Button data-act="go:6">Открыть бенчмарк</Button>
-          <Button data-act="comfort">Снизить тряску камеры</Button>
-          <Button data-act="vegetation">Минимум травы в CFG</Button>
-        </div>
-      </Card>
-      <Power />
       <h3>
-        Настройки Windows <ArrowUpRight />
+        Открыть настройки Windows <ArrowUpRight />
       </h3>
       <Tiles list={windows} onPick={() => {}} />
     </>

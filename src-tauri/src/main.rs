@@ -3,7 +3,9 @@ mod bench;
 mod config;
 mod desktop;
 mod machine;
+mod sensors;
 mod server;
+mod tweaks;
 use config::*;
 use serde::Serialize;
 use std::{path::PathBuf, sync::Mutex};
@@ -56,6 +58,11 @@ impl Store {
             return Err(
                 "Steam не нашёл Rust. Проверьте установку и запустите игру хотя бы один раз."
                     .into(),
+            );
+        }
+        if !self.dir.is_dir() {
+            return Err(
+                "Папка cfg отсутствует. Запустите Rust или восстановите её из профиля.".into(),
             );
         }
         Files::load(&self.dir)
@@ -167,7 +174,7 @@ fn archive_profile(s: tauri::State<Store>, id: String, undo: bool) -> Result<Vec
 }
 #[tauri::command]
 fn recovery_options(s: tauri::State<Store>) -> Vec<Profile> {
-    if !s.dir.is_dir()
+    if !can_recover(&s.dir)
         || ["client.cfg", "keys.cfg"]
             .iter()
             .all(|n| s.dir.join(n).exists())
@@ -188,6 +195,12 @@ fn recover(s: tauri::State<Store>, id: String) -> Result<Vec<String>> {
 #[tauri::command]
 fn launch() -> Result<()> {
     allow_changes()?;
+    if cfg!(feature = "fixture") {
+        return Ok(());
+    }
+    if let Some(process) = machine::blocked() {
+        return Err(format!("Запуск недоступен • {process}"));
+    }
     std::process::Command::new(r"C:\Windows\explorer.exe")
         .arg("steam://rungameid/252490")
         .spawn()
@@ -233,6 +246,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load,
             monitor,
+            sensors::sensors,
+            tweaks::tweak_list,
+            tweaks::tweak_apply,
+            tweaks::tweak_undo,
             preview,
             save,
             apply,

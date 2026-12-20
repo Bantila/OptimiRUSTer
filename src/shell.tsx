@@ -1,5 +1,3 @@
-import { createRoot, type Root } from "react-dom/client";
-import { flushSync } from "react-dom";
 import {
   Monitor,
   SlidersHorizontal,
@@ -29,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
-import { HomeTools, SystemTools } from "./workshop";
+import type { ReactNode } from "react";
 import type { Data } from "./ui";
 import "./theme.css";
 const routes = [
@@ -47,21 +45,18 @@ const routes = [
   ["Эскиз тату", Pencil],
   ["Оптимизация", Gauge],
   ["Приложение", Settings2],
+  ["Твики Windows", SlidersHorizontal],
 ] as const;
 const sections = [
   ["Игра", [0, 1, 2, 3, 4]],
-  ["Производительность", [12, 5, 6]],
+  ["Производительность", [12, 14, 5, 6]],
   ["Помощники", [9, 7, 8, 10, 11]],
 ] as const;
-const init = (where: string) => createRoot(document.querySelector(where)!);
-const sidebar = init("aside"),
-  top = init("header"),
-  bottom = init("footer");
 const prefs = (key: string, value: string) => {
   localStorage.setItem("optimi." + key, value);
   document.documentElement.dataset[key] = value;
 };
-for (const key of ["accent", "density", "rail"])
+for (const key of ["accent", "density", "rail", "scale"])
   document.documentElement.dataset[key] =
     localStorage.getItem("optimi." + key) ?? "";
 function Route({ id, page }: { id: number; page: number }) {
@@ -80,11 +75,36 @@ function Route({ id, page }: { id: number; page: number }) {
     </Button>
   );
 }
-export function chrome(page: number, d: Data, search: string) {
+export function Shell({
+  page,
+  d,
+  search,
+  setSearch,
+  n,
+  block,
+  children,
+  act,
+}: {
+  page: number;
+  d: Data;
+  search: string;
+  setSearch: (s: string) => void;
+  n: number;
+  block: string | null;
+  children: ReactNode;
+  act: (action: string) => void;
+}) {
   const [label] = routes[page];
-  flushSync(() => {
-    sidebar.render(
-      <>
+  return (
+    <div
+      className="shell"
+      onClick={(e) => {
+        const action = (e.target as Element).closest<HTMLElement>("[data-act]")
+          ?.dataset.act;
+        if (action) act(action);
+      }}
+    >
+      <aside>
         <div className="brand">
           <Shapes aria-hidden />
           <span>
@@ -116,102 +136,113 @@ export function chrome(page: number, d: Data, search: string) {
             <span>Запустить Rust</span>
           </Button>
         </div>
-      </>,
-    );
-    top.render(
-      <>
-        <div className="titleGroup">
-          <Button
-            className="plain square"
-            size="icon"
-            aria-label="Свернуть или развернуть меню"
-            onClick={() =>
-              prefs(
-                "rail",
-                document.documentElement.dataset.rail === "mini"
-                  ? "full"
-                  : "mini",
-              )
-            }
-          >
-            <PanelLeft />
-          </Button>
-          <h1>{label}</h1>
-        </div>
-        <div className="actions">
-          {[0, 1, 2, 7].includes(page) && (
-            <label className="search">
-              <Search />
-              <input
-                key={page}
-                type="search"
-                placeholder="Поиск"
-                aria-label="Поиск"
-                defaultValue={search}
-              />
-            </label>
-          )}
-          <Button
-            data-act="refresh"
-            variant="outline"
-            aria-label="Обновить"
-            title="Перечитать файлы"
-            className="square"
-            size="icon"
-          >
-            <RefreshCw />
-          </Button>
-          {page <= 4 && (
+      </aside>
+      <main>
+        <header>
+          <div className="titleGroup">
             <Button
-              data-act="save"
-              aria-label="Сохранить профиль"
-              variant="outline"
+              className="plain square"
+              size="icon"
+              aria-label="Свернуть или развернуть меню"
+              onClick={() =>
+                prefs(
+                  "rail",
+                  document.documentElement.dataset.rail === "mini"
+                    ? "full"
+                    : "mini",
+                )
+              }
             >
-              <Save />
-              <span>Сохранить профиль</span>
+              <PanelLeft />
             </Button>
-          )}
-        </div>
-      </>,
-    );
-  });
-}
-export function status(n: number, block: string | null) {
-  flushSync(() =>
-    bottom.render(
-      <>
-        <div className={"status " + (block ? "warn" : "")} role="status">
-          {block ? <Info /> : <ShieldCheck />}
-          {block
-            ? "Запись недоступна · " + block
-            : n
-              ? "Изменений в очереди · " + n
-              : "Настройки совпадают с файлами"}
-        </div>
-        <div className="actions">
-          <Button
-            data-act="reset"
-            variant="ghost"
-            className="plain"
-            disabled={!n}
-          >
-            <RotateCcw />
-            Сбросить
-          </Button>
-          <Button className="primary" data-act="review" disabled={!n}>
-            <Check />
-            Проверить и применить
-          </Button>
-        </div>
-      </>,
-    ),
+            <h1>{label}</h1>
+          </div>
+          <div className="actions">
+            {[0, 1, 2, 7].includes(page) && (
+              <label className="search">
+                <Search />
+                <input
+                  key={page}
+                  type="search"
+                  placeholder="Поиск"
+                  aria-label="Поиск"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+            )}
+            <Button
+              data-act="refresh"
+              variant="outline"
+              aria-label="Обновить"
+              title="Перечитать файлы"
+              className="square"
+              size="icon"
+            >
+              <RefreshCw />
+            </Button>
+            {page <= 4 && (
+              <Button
+                data-act="save"
+                aria-label="Сохранить профиль"
+                variant="outline"
+              >
+                <Save />
+                <span>Сохранить профиль</span>
+              </Button>
+            )}
+          </div>
+        </header>
+        <article key={page}>{children}</article>
+        <footer>
+          {" "}
+          <div className={"status " + (block ? "warn" : "")} role="status">
+            {block ? <Info /> : <ShieldCheck />}
+            {block
+              ? "Запись недоступна · " + block
+              : n
+                ? "Изменений в очереди · " + n
+                : "Настройки совпадают с файлами"}
+          </div>
+          <div className="actions">
+            <Button
+              data-act="reset"
+              variant="ghost"
+              className="plain"
+              disabled={!n}
+            >
+              <RotateCcw />
+              Сбросить
+            </Button>
+            <Button className="primary" data-act="review" disabled={!n}>
+              <Check />
+              Проверить и применить
+            </Button>
+          </div>
+        </footer>
+      </main>
+    </div>
   );
 }
-function Preferences() {
+export function Preferences() {
   return (
     <>
       <Card className="sheet">
         <h2>Оформление</h2>
+        <label>
+          Масштаб интерфейса
+          <select
+            id="uiScale"
+            defaultValue={document.documentElement.dataset.scale || "100"}
+            onChange={(e) => prefs("scale", e.target.value)}
+          >
+            {[90, 100, 110].map((n) => (
+              <option key={n} value={n}>
+                {n} %
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Цвет элементов управления
           <select
@@ -245,7 +276,7 @@ function Preferences() {
         </label>
       </Card>
       <Card className="sheet">
-        <h2>OptimiRUSTer 0.2.0</h2>
+        <h2>OptimiRUSTer 0.3.0</h2>
         <p>
           Профили и отчёты остаются на этом ПК. Внешние справочники открываются
           в браузере по нажатию. Лицензия MIT.
@@ -256,26 +287,5 @@ function Preferences() {
         </Button>
       </Card>
     </>
-  );
-}
-let panel: Root | undefined;
-export function clearPanel() {
-  panel?.unmount();
-  panel = undefined;
-}
-export function mountPanel(page: number, data: Data) {
-  const slot = document.getElementById("workshop");
-  if (!slot) return;
-  const root = (panel = createRoot(slot));
-  flushSync(() =>
-    root.render(
-      page === 13 ? (
-        <Preferences />
-      ) : page === 12 ? (
-        <SystemTools data={data} />
-      ) : (
-        <HomeTools />
-      ),
-    ),
   );
 }

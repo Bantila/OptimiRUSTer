@@ -296,9 +296,25 @@ pub fn commit(dir: &Path, base: &Path, before: &Files, after: &Files) -> Result<
     Ok(())
 }
 
+pub fn can_recover(dir: &Path) -> bool {
+    if dir.as_os_str().is_empty() {
+        return false;
+    }
+    if dir.is_dir() {
+        return true;
+    }
+    dir.file_name() == Some(std::ffi::OsStr::new("cfg"))
+        && dir
+            .parent()
+            .is_some_and(|game| game.join("RustClient.exe").is_file())
+        && matches!(dir.try_exists(), Ok(false))
+}
 pub fn fill_missing(dir: &Path, files: &Files) -> Result<Vec<String>> {
+    if !can_recover(dir) {
+        return Err("Не найдена установка Rust".into());
+    }
     if !dir.is_dir() {
-        return Err("Папка cfg не найдена".into());
+        fs::create_dir(dir).map_err(err)?
     }
     let mut created = Vec::new();
     for (name, value) in [("client.cfg", &files.client), ("keys.cfg", &files.keys)] {

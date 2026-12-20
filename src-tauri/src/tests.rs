@@ -115,3 +115,20 @@ fn recover_only_missing() {
     assert_eq!(Files::load(&root).unwrap().keys, "bind a +right");
     fs::remove_dir_all(&root).unwrap();
 }
+#[test]
+fn recover_cfg_folder() {
+    let root = std::env::temp_dir().join(format!("optimi-folder-{}-{}", std::process::id(), now()));
+    fs::create_dir(&root).unwrap();
+    let dir = root.join("cfg");
+    let old = example();
+    assert!(fill_missing(&dir, &old).is_err());
+    assert!(!dir.exists());
+    fs::write(root.join("RustClient.exe"), b"fixture").unwrap();
+    assert!(fill_missing(&root.join("other"), &old).is_err());
+    assert_eq!(
+        fill_missing(&dir, &old).unwrap(),
+        ["client.cfg", "keys.cfg"]
+    );
+    assert_eq!(Files::load(&dir).unwrap(), old);
+    fs::remove_dir_all(&root).unwrap()
+}
