@@ -13,6 +13,12 @@
 - Импорт локальных файлов JSON со статистикой игроков в формате playerstats с полями steamID, gameName и stats. Время истории соответствует моменту импорта.
 - Подготовка команды для установленного Rust Dedicated Server. Перед запуском проверьте путь к исполняемому файлу. Используйте только свою доверенную установку. Сетевые настройки Windows не меняются.
 
+## Лицензия и участие
+
+Код OptimiRUSTer распространяется по [лицензии MIT](LICENSE). Можно [сделать форк](https://github.com/Bantila/OptimiRUSTer/fork), менять код и распространять свои сборки, в том числе коммерческие. Сохраняйте уведомление об авторских правах и текст лицензии в копиях и существенных частях программы. Сторонние компоненты, включая Lucide и PresentMon, сохраняют свои лицензии.
+
+Чтобы предложить изменение, создайте ветку в своём форке, проверьте сборку и тесты по инструкции ниже и откройте pull request в main. Опишите, как воспроизвести результат. Для тестов используйте искусственные данные. Не прикладывайте личные CFG и статистику игроков.
+
 ## Сборка
 
 Нужны Windows x64, WebView2, Node.js 22.12+ с npm, актуальный Rust stable MSVC и инструменты сборки C++ с Windows SDK. См. [подготовку окружения Tauri](https://v2.tauri.app/start/prerequisites/). Запускайте команды в PowerShell из папки проекта.
@@ -46,6 +52,7 @@ npm.cmd run release
 ```powershell
 npm.cmd run build
 .\tools\cargo.cmd build --release --features fixture --locked
+New-Item -ItemType Directory -Force .local
 Copy-Item src-tauri\target\release\optimiruster.exe .local\optimiruster-test.exe
 node tools\smoke.mjs --fixture
 npm.cmd run release
