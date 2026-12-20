@@ -1,0 +1,11 @@
+{
+  "productName": "OptimiRUSTer",
+  "version": "0.1.0",
+  "identifier": "local.optimiruster.rust",
+  "build": {"frontendDist":"../dist","beforeBuildCommand":"npm run build"},
+  "app": {
+    "windows":[{"title":"OptimiRUSTer  /  Rust","width":1270,"height":842,"minWidth":940,"minHeight":640,"center":true,"backgroundColor":"#101316"}],
+    "security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"}
+  },
+  "bundle":{"active":false,"icon":["icons/icon.ico"]}
+}

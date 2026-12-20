@@ -1,0 +1,22 @@
+{
+  "name": "optimiruster",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "release": "npm run build && tools\\cargo.cmd build --release --locked",
+    "test": "tools\\cargo.cmd test --locked"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "lucide": "^1.94.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}
